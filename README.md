@@ -87,6 +87,10 @@ macOS では `Ctrl` の代わりに `Command` も利用できます。貼り付�
 
 `main` ブランチの `isignage.html` を更新すると、GitHub Actions が同ファイルを `index.html` として GitHub Pages へ公開します。Actions の手動実行にも対応しています。リポジトリで Pages が未有効の場合は、`PAGES_TOKEN` シークレットへ Pages を有効化できる Personal Access Token を設定してください。
 
+## 変更履歴
+
+主要な変更の履歴は [CHANGELOG.md](CHANGELOG.md) を参照してください。
+
 ## ライセンス
 
 iSignage（`isignage.html` および本リポジトリのドキュメント）は [MIT License](LICENSE) で公開しています。Copyright (c) 2026 YanTKYS
