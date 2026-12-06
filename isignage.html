@@ -380,27 +380,21 @@ data that users add or create with it are not covered by this license.
         grid-template-columns: 1fr 330px;
       }
 
-      .modal-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 40000;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        background: #0f172acc;
-      }
-      .modal-overlay.open {
-        display: flex;
-      }
       .modal-card {
-        width: min(920px, 100%);
+        width: min(920px, calc(100% - 48px));
+        max-width: none;
         max-height: min(86vh, 900px);
+        margin: auto;
+        padding: 0;
+        border: 0;
         overflow: auto;
         border-radius: 16px;
         background: #fff;
         color: var(--text);
         box-shadow: 0 24px 70px #0008;
+      }
+      .modal-card::backdrop {
+        background: #0f172acc;
       }
       .modal-header,
       .modal-footer {
@@ -610,137 +604,119 @@ data that users add or create with it are not covered by this license.
       <div id="viewCanvas" class="view-canvas"></div>
     </div>
     <div id="toast" class="toast"></div>
-    <div
-      id="helpModal"
-      class="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="helpTitle"
-      tabindex="-1"
-    >
-      <div class="modal-card">
-        <div class="modal-header">
-          <h2 id="helpTitle">iSignage ヘルプ</h2>
-          <button class="modal-close" data-close-modal>閉じる</button>
-        </div>
-        <div class="modal-body">
-          <section>
-            <h3>1. はじめに</h3>
-            <ol>
-              <li>上部からテキストやメディアを追加します</li>
-              <li>キャンバス上で位置と大きさを調整します</li>
-              <li>選択中のオブジェクトは右側で設定します</li>
-              <li>完成したら「表示開始」を押します</li>
-            </ol>
-          </section>
-          <section>
-            <h3>2. オブジェクトの配置</h3>
-            <ul>
-              <li>上部のボタンから追加し、クリックで選択、ドラッグで移動します。</li>
-              <li>選択枠のハンドルでサイズを変え、右側のプロパティ欄で数値や表示を変更できます。</li>
-              <li>複数選択、整列、ロックに対応しています。ロックしたオブジェクトは選択できますが、移動・削除はできません。</li>
-            </ul>
-          </section>
-          <section>
-            <h3>3. メディアフォルダ</h3>
-            <ul>
-              <li>「メディア」を追加し、右側でフォルダを選択します。</li>
-              <li>画像と動画を混在して、ファイル名順またはランダムで再生できます。</li>
-              <li>画像は設定秒数、動画は再生終了後に次へ進みます。</li>
-              <li>自動更新を使うと表示中にフォルダを再走査します。権限切れ時は再選択してください。</li>
-            </ul>
-          </section>
-          <section>
-            <h3>4. シーン</h3>
-            <ul>
-              <li>通常は1シーンのまま利用できます。必要な場合だけ追加してください。</li>
-              <li>シーンごとに背景色と表示秒数を設定できます。</li>
-              <li>切替方法は「切り替えない」「指定秒数ごと」「ランダム」から選べます。</li>
-              <li>シーン欄は折りたため、左端のボタンで戻せます。</li>
-            </ul>
-          </section>
-          <section>
-            <h3>5. 表示開始</h3>
-            <ul>
-              <li>「表示開始」で編集UIを隠し、全画面表示を要求します。</li>
-              <li>全画面表示に失敗しても通常表示で継続します。</li>
-              <li>Escで編集画面へ戻ります。表示中はEsc以外の編集ショートカットを受け付けません。</li>
-              <li>マウスポインターは一定時間後に隠れます。</li>
-              <li>動画は既定でミュートです。</li>
-            </ul>
-          </section>
-          <section>
-            <h3>6. 保存とバックアップ</h3>
-            <ul>
-              <li>編集内容は自動保存され、「保存」で手動保存できます。</li>
-              <li>JSON出力は設定のバックアップです。画像・動画本体やフォルダのアクセス権限は含まれません。</li>
-              <li>別端末ではメディアを再指定してください。新規作成・初期化は現在内容を破棄します。</li>
-            </ul>
-          </section>
-          <section>
-            <h3>7. 主なショートカット</h3>
-            <div class="shortcut-wrap">
-              <table>
-                <thead><tr><th>操作</th><th>ショートカット</th></tr></thead>
-                <tbody>
-                  <tr><td>削除</td><td>Delete</td></tr>
-                  <tr><td>コピー</td><td>Ctrl+C</td></tr>
-                  <tr><td>貼り付け</td><td>Ctrl+V</td></tr>
-                  <tr><td>複製</td><td>Ctrl+D</td></tr>
-                  <tr><td>元に戻す</td><td>Ctrl+Z</td></tr>
-                  <tr><td>やり直す</td><td>Ctrl+Y</td></tr>
-                  <tr><td>全選択</td><td>Ctrl+A</td></tr>
-                  <tr><td>1px移動</td><td>矢印キー</td></tr>
-                  <tr><td>10px移動</td><td>Shift＋矢印キー</td></tr>
-                  <tr><td>選択解除</td><td>Esc</td></tr>
-                  <tr><td>範囲選択</td><td>キャンバス空白をドラッグ</td></tr>
-                  <tr><td>複数選択</td><td>Ctrl＋クリック</td></tr>
-                  <tr><td>表示終了</td><td>Esc</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <section>
-            <h3>8. 注意事項</h3>
-            <ul>
-              <li>正式対応はEdge／Chromeです。Firefox／Safariはフォルダ選択を正式対象外とします。</li>
-              <li>ブラウザや端末の設定により全画面や自動再生が制限される場合があります。</li>
-              <li>音声付き動画は自動再生できない場合があります。</li>
-              <li>長期運用では単一画像・動画よりメディアフォルダを推奨します。</li>
-              <li>フォルダ権限が失われた場合は再選択してください。</li>
-            </ul>
-          </section>
-        </div>
-        <div class="modal-footer"><button data-close-modal>閉じる</button></div>
+    <dialog id="helpModal" class="modal-card" aria-labelledby="helpTitle">
+      <div class="modal-header">
+        <h2 id="helpTitle">iSignage ヘルプ</h2>
+        <button class="modal-close" data-close-modal>閉じる</button>
       </div>
-    </div>
-    <div
-      id="guideModal"
-      class="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="guideTitle"
-      tabindex="-1"
-    >
-      <div class="modal-card">
-        <div class="modal-header"><h2 id="guideTitle">iSignageへようこそ</h2></div>
-        <div class="modal-body">
+      <div class="modal-body">
+        <section>
+          <h3>1. はじめに</h3>
           <ol>
             <li>上部からテキストやメディアを追加します</li>
-            <li>配置したオブジェクトを選ぶと右側で設定できます</li>
+            <li>キャンバス上で位置と大きさを調整します</li>
+            <li>選択中のオブジェクトは右側で設定します</li>
             <li>完成したら「表示開始」を押します</li>
           </ol>
-          <p>編集内容は自動保存されます。画像や動画をまとめて再生する場合は「メディア」を使います。</p>
-        </div>
-        <div class="modal-footer guide-actions">
-          <label class="guide-check">
-            <input id="dismissGuideChk" type="checkbox" />次回から表示しない
-          </label>
-          <button id="guideHelpBtn">使い方を見る</button>
-          <button id="guideStartBtn" class="primary">はじめる</button>
-        </div>
+        </section>
+        <section>
+          <h3>2. オブジェクトの配置</h3>
+          <ul>
+            <li>上部のボタンから追加し、クリックで選択、ドラッグで移動します。</li>
+            <li>選択枠のハンドルでサイズを変え、右側のプロパティ欄で数値や表示を変更できます。</li>
+            <li>複数選択、整列、ロックに対応しています。ロックしたオブジェクトは選択できますが、移動・削除はできません。</li>
+          </ul>
+        </section>
+        <section>
+          <h3>3. メディアフォルダ</h3>
+          <ul>
+            <li>「メディア」を追加し、右側でフォルダを選択します。</li>
+            <li>画像と動画を混在して、ファイル名順またはランダムで再生できます。</li>
+            <li>画像は設定秒数、動画は再生終了後に次へ進みます。</li>
+            <li>自動更新を使うと表示中にフォルダを再走査します。権限切れ時は再選択してください。</li>
+          </ul>
+        </section>
+        <section>
+          <h3>4. シーン</h3>
+          <ul>
+            <li>通常は1シーンのまま利用できます。必要な場合だけ追加してください。</li>
+            <li>シーンごとに背景色と表示秒数を設定できます。</li>
+            <li>切替方法は「切り替えない」「指定秒数ごと」「ランダム」から選べます。</li>
+            <li>シーン欄は折りたため、左端のボタンで戻せます。</li>
+          </ul>
+        </section>
+        <section>
+          <h3>5. 表示開始</h3>
+          <ul>
+            <li>「表示開始」で編集UIを隠し、全画面表示を要求します。</li>
+            <li>全画面表示に失敗しても通常表示で継続します。</li>
+            <li>Escで編集画面へ戻ります。表示中はEsc以外の編集ショートカットを受け付けません。</li>
+            <li>マウスポインターは一定時間後に隠れます。</li>
+            <li>動画は既定でミュートです。</li>
+          </ul>
+        </section>
+        <section>
+          <h3>6. 保存とバックアップ</h3>
+          <ul>
+            <li>編集内容は自動保存され、「保存」で手動保存できます。</li>
+            <li>JSON出力は設定のバックアップです。画像・動画本体やフォルダのアクセス権限は含まれません。</li>
+            <li>別端末ではメディアを再指定してください。新規作成・初期化は現在内容を破棄します。</li>
+          </ul>
+        </section>
+        <section>
+          <h3>7. 主なショートカット</h3>
+          <div class="shortcut-wrap">
+            <table>
+              <thead><tr><th>操作</th><th>ショートカット</th></tr></thead>
+              <tbody>
+                <tr><td>削除</td><td>Delete</td></tr>
+                <tr><td>コピー</td><td>Ctrl+C</td></tr>
+                <tr><td>貼り付け</td><td>Ctrl+V</td></tr>
+                <tr><td>複製</td><td>Ctrl+D</td></tr>
+                <tr><td>元に戻す</td><td>Ctrl+Z</td></tr>
+                <tr><td>やり直す</td><td>Ctrl+Y</td></tr>
+                <tr><td>全選択</td><td>Ctrl+A</td></tr>
+                <tr><td>1px移動</td><td>矢印キー</td></tr>
+                <tr><td>10px移動</td><td>Shift＋矢印キー</td></tr>
+                <tr><td>選択解除</td><td>Esc</td></tr>
+                <tr><td>範囲選択</td><td>キャンバス空白をドラッグ</td></tr>
+                <tr><td>複数選択</td><td>Ctrl＋クリック</td></tr>
+                <tr><td>表示終了</td><td>Esc</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section>
+          <h3>8. 注意事項</h3>
+          <ul>
+            <li>正式対応はEdge／Chromeです。Firefox／Safariはフォルダ選択を正式対象外とします。</li>
+            <li>ブラウザや端末の設定により全画面や自動再生が制限される場合があります。</li>
+            <li>音声付き動画は自動再生できない場合があります。</li>
+            <li>長期運用では単一画像・動画よりメディアフォルダを推奨します。</li>
+            <li>フォルダ権限が失われた場合は再選択してください。</li>
+          </ul>
+        </section>
       </div>
-    </div>
+      <div class="modal-footer"><button data-close-modal>閉じる</button></div>
+    </dialog>
+    <dialog id="guideModal" class="modal-card" aria-labelledby="guideTitle">
+      <div class="modal-header"><h2 id="guideTitle">iSignageへようこそ</h2></div>
+      <div class="modal-body">
+        <ol>
+          <li>上部からテキストやメディアを追加します</li>
+          <li>配置したオブジェクトを選ぶと右側で設定できます</li>
+          <li>完成したら「表示開始」を押します</li>
+        </ol>
+        <p>編集内容は自動保存されます。画像や動画をまとめて再生する場合は「メディア」を使います。</p>
+      </div>
+      <div class="modal-footer guide-actions">
+        <label class="guide-check">
+          <input id="dismissGuideChk" type="checkbox" />次回から表示しない
+        </label>
+        <button id="guideHelpBtn">使い方を見る</button>
+        <button id="guideStartBtn" class="primary" autofocus>はじめる</button>
+      </div>
+    </dialog>
     <script>
       (() => {
         "use strict";
@@ -1473,17 +1449,17 @@ data that users add or create with it are not covered by this license.
             $("#toggleScenes").onclick = () => this.setScenesCollapsed(true);
             $("#openScenes").onclick = () => this.setScenesCollapsed(false);
             for (const button of document.querySelectorAll("[data-close-modal]")) {
-              button.onclick = () => this.closeModal();
+              button.onclick = () => button.closest("dialog").close();
             }
-            $("#guideStartBtn").onclick = () => this.closeGuide();
+            // 案内は「はじめる」・Esc・「使い方を見る」のどれで閉じても
+            // 「次回から表示しない」を保存する。
+            $("#guideModal").onclose = () => this.persistGuideDismissal();
+            $("#guideStartBtn").onclick = () => $("#guideModal").close();
             $("#guideHelpBtn").onclick = () => {
-              this.persistGuideDismissal();
-              this.switchModal(
-                "guideModal",
-                "helpModal",
-                "[data-close-modal]",
-                $("#helpBtn"),
-              );
+              $("#guideModal").close();
+              // 閉じた後のフォーカス復帰先をヘルプボタンにする。
+              $("#helpBtn").focus();
+              this.openHelp();
             };
             $("#canvas").onpointerdown = (event) => this.startRange(event);
             $("#viewer").onmousemove = () => this.bumpCursor();
@@ -1832,119 +1808,19 @@ data that users add or create with it are not covered by this license.
             this.fit();
             this.dirty();
           }
-          openHelp(returnFocusTarget = document.activeElement) {
+          openHelp() {
             if (this.viewing) return;
-            this.openModal("helpModal", "[data-close-modal]", returnFocusTarget);
+            $("#helpModal").showModal();
           }
           openGuide() {
             if (this.viewing) return;
-            this.openModal("guideModal", "#guideStartBtn");
-          }
-          openModal(
-            id,
-            focusSelector,
-            returnFocusTarget = document.activeElement,
-          ) {
-            const modal = $("#" + id);
-            if (!modal) return;
-            $("#app").inert = true;
-            this.activeModal = modal;
-            this.modalReturnFocus = returnFocusTarget;
-            this.activeModal.classList.add("open");
-            const focusTarget = this.activeModal.querySelector(focusSelector);
-            if (focusTarget) focusTarget.focus();
-            else this.activeModal.focus();
-          }
-          switchModal(fromId, toId, focusSelector, returnFocusTarget) {
-            const fromModal = $("#" + fromId);
-            const toModal = $("#" + toId);
-            if (!toModal) return;
-            $("#app").inert = true;
-            if (fromModal) fromModal.classList.remove("open");
-            toModal.classList.add("open");
-            this.activeModal = toModal;
-            this.modalReturnFocus = returnFocusTarget;
-            const focusTarget = toModal.querySelector(focusSelector);
-            if (focusTarget) focusTarget.focus();
-            else toModal.focus();
+            $("#guideModal").showModal();
           }
           persistGuideDismissal() {
             if ($("#dismissGuideChk").checked) {
               this.state.ui.firstRunGuideDismissed = true;
               this.dirty();
             }
-          }
-          closeGuide(options = {}) {
-            this.persistGuideDismissal();
-            this.closeModal(options);
-          }
-          closeModal({ restoreFocus = true } = {}) {
-            if (!this.activeModal) {
-              $("#app").inert = false;
-              return false;
-            }
-            this.activeModal.classList.remove("open");
-            this.activeModal = null;
-            $("#app").inert = false;
-            const target = this.resolveFocusTarget(this.modalReturnFocus);
-            this.modalReturnFocus = null;
-            if (restoreFocus) target.focus();
-            return true;
-          }
-          resolveFocusTarget(preferred) {
-            for (const target of [
-              preferred,
-              $("#helpBtn"),
-              $("#playBtn"),
-              document.body,
-            ]) {
-              if (this.canRestoreFocus(target)) return target;
-            }
-            return document.body;
-          }
-          canRestoreFocus(element) {
-            return Boolean(
-              element &&
-                element.isConnected &&
-                !element.disabled &&
-                typeof element.focus === "function" &&
-                (element === document.body || element.offsetParent !== null) &&
-                !element.closest("[inert]"),
-            );
-          }
-          getFocusableElements(modal) {
-            return [
-              ...modal.querySelectorAll(
-                'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
-              ),
-            ].filter((element) => element.offsetParent !== null);
-          }
-          trapModalFocus(event) {
-            if (!this.activeModal || event.key !== "Tab") return false;
-            const focusable = this.getFocusableElements(this.activeModal);
-            if (!focusable.length) {
-              event.preventDefault();
-              this.activeModal.focus();
-              return true;
-            }
-            const first = focusable[0];
-            const last = focusable[focusable.length - 1];
-            if (focusable.length === 1) {
-              event.preventDefault();
-              first.focus();
-              return true;
-            }
-            if (event.shiftKey && document.activeElement === first) {
-              event.preventDefault();
-              last.focus();
-              return true;
-            }
-            if (!event.shiftKey && document.activeElement === last) {
-              event.preventDefault();
-              first.focus();
-              return true;
-            }
-            return false;
           }
           renderScenes() {
             const list = $("#sceneList");
@@ -2837,19 +2713,8 @@ data that users add or create with it are not covered by this license.
             }
           }
           keys(event) {
-            if (this.activeModal) {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                if (this.activeModal.id === "guideModal") this.closeGuide();
-                else this.closeModal();
-                return;
-              }
-              if (event.key === "Tab") {
-                this.trapModalFocus(event);
-                return;
-              }
-              return;
-            }
+            // モーダル表示中の Esc と Tab は <dialog> が処理する。
+            if (document.querySelector("dialog[open]")) return;
             if (event.key === "Escape") {
               if (this.viewing) {
                 this.stopView();

@@ -11,6 +11,10 @@ iSignage の主要な変更を記録します。現在の使い方・仕様は [
 
 > 補足: 保存データには別系統の番号があります（IndexedDB のスキーマ `2`、JSON バックアップの `version: 2`）。これらはデータ形式の番号で、アプリのバージョンではありません。
 
+## 2026-12-06
+
+- ヘルプと初回案内を HTML 標準の `<dialog>`（`showModal()`）で実装し直し、独自のフォーカストラップ・背景の無効化・フォーカス復帰処理を削除しました。表示と操作は従来どおりです。モーダル内で Tab を押し続けると、先頭へ折り返さずブラウザの UI（アドレスバーなど）へ移ってから戻る場合があります。背景の編集 UI には移りません。
+
 ## 2026-11-27
 
 - 標準の MIT License を追加（`LICENSE`）。`isignage.html` 先頭の HTML コメントにも全文を記載し、README に適用範囲を明記しました。GitHub Pages の公開物にも `LICENSE` を同梱します。（[#39](https://github.com/YanTKYS/signage/pull/39)、[#38](https://github.com/YanTKYS/signage/issues/38)）
