@@ -275,17 +275,113 @@ data that users add or create with it are not covered by this license.
         text-align: center;
         white-space: pre-wrap;
       }
-      .scene-card {
+      /* シーン欄（うみふぞー）。色は左のシーン欄と編集中の表示だけに使い、
+         ほかの画面は既存のまま。補助色（黄）は印にだけ使い、状態は必ず
+         文字（「編集中」）でも示す。 */
+      .left {
+        --uf-main: #075966;
+        --uf-ink: #0c313f;
+        --uf-ground: #e3f1ef;
+        --uf-mark: #f5bd62;
+        --uf-line: #9cc3c0;
+        background: var(--uf-ground);
+        color: var(--uf-ink);
+      }
+      #sceneList {
+        display: grid;
+        gap: 8px;
         margin-bottom: 8px;
-        padding: 8px;
-        border: 1px solid var(--line);
+      }
+      .scene-card {
+        display: grid;
+        gap: 2px;
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--uf-line);
+        border-left: 6px solid var(--uf-line);
         border-radius: 8px;
         background: #fff;
-        cursor: pointer;
+        color: var(--uf-ink);
+        text-align: left;
       }
-      .scene-card.active {
-        border-color: var(--blue);
-        background: var(--blue-soft);
+      .scene-card:hover:not(:disabled) {
+        border-color: var(--uf-main);
+        background: #f4faf9;
+      }
+      .scene-card.active,
+      .scene-card.active:hover:not(:disabled) {
+        border-color: var(--uf-main);
+        border-left-color: var(--uf-mark);
+        background: var(--uf-main);
+        color: #fff;
+      }
+      .scene-card:focus-visible {
+        outline: 3px solid var(--uf-ink);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 6px #fff;
+      }
+      .scene-card-title {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+        font-weight: 700;
+        word-break: break-word;
+      }
+      .scene-card-no {
+        flex: 0 0 auto;
+        min-width: 1.6em;
+        font-variant-numeric: tabular-nums;
+      }
+      .scene-flag,
+      .scene-current-badge {
+        flex: 0 0 auto;
+        padding: 0 6px;
+        border-radius: 4px;
+        background: var(--uf-mark);
+        color: var(--uf-ink);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.6;
+      }
+      .scene-card-meta {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.9;
+      }
+      /* 編集中の見出しと、その内容（シーン設定）は隙間なくつなぐ。
+         別のシーンの切替欄とは 8px 離す。 */
+      .scene-current {
+        margin-bottom: 10px;
+        border: 2px solid var(--uf-main);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #fff;
+      }
+      .scene-current-head {
+        display: grid;
+        gap: 2px;
+        padding: 8px 10px;
+        background: var(--uf-main);
+        color: #fff;
+      }
+      .scene-current-title {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+        font-weight: 700;
+        word-break: break-word;
+      }
+      .scene-current-meta {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .scene-current > .section {
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+      }
+      .scene-current > .section summary {
+        background: #f4faf9;
       }
       .section {
         margin-bottom: 10px;
@@ -372,6 +468,28 @@ data that users add or create with it are not covered by this license.
         border-bottom: 0;
         color: var(--muted);
         font-size: 13px;
+      }
+      .status-scene {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--text);
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #statusText {
+        font-variant-numeric: tabular-nums;
+      }
+      @media (max-width: 720px) {
+        .status {
+          flex-wrap: wrap;
+          row-gap: 2px;
+        }
+        .status-scene {
+          flex-basis: 100%;
+          white-space: normal;
+        }
       }
       .collapsed .left {
         display: none;
@@ -557,10 +675,22 @@ data that users add or create with it are not covered by this license.
           </div>
           <hr />
           <div id="sceneList"></div>
-          <details open class="section">
-            <summary>シーン設定</summary>
-            <div class="section-body" id="sceneSettings"></div>
-          </details>
+          <section class="scene-current" aria-labelledby="sceneCurrentTitle">
+            <div class="scene-current-head">
+              <div class="scene-current-title" role="status">
+                <span class="scene-current-badge">編集中</span
+                ><span id="sceneCurrentTitle"></span>
+              </div>
+              <div class="scene-current-meta" id="sceneCurrentId"></div>
+              <div class="scene-current-meta">
+                保存状態（全シーン共通）：<span id="sceneCurrentSave"></span>
+              </div>
+            </div>
+            <details open class="section">
+              <summary>シーン設定</summary>
+              <div class="section-body" id="sceneSettings"></div>
+            </details>
+          </section>
           <details open class="section">
             <summary>シーン切替</summary>
             <div class="section-body">
@@ -597,7 +727,9 @@ data that users add or create with it are not covered by this license.
         </aside>
       </div>
       <div class="status">
-        <span id="statusText">未保存</span><span id="zoomText">1920×1080</span>
+        <span id="statusScene" class="status-scene"></span
+        ><span id="statusText">未保存</span
+        ><span id="zoomText">1920×1080</span>
       </div>
     </div>
     <div id="viewer" class="view-mode">
@@ -1735,9 +1867,15 @@ data that users add or create with it are not covered by this license.
             this.redoStack = [];
             this.commands();
           }
+          // 保存状態は文書全体で一つ。シーンごとの保存状態は持たないため、
+          // 編集中の見出しにも「全シーン共通」として同じ値を表示する。
+          setSaveStatus(text) {
+            $("#statusText").textContent = text;
+            $("#sceneCurrentSave").textContent = text;
+          }
           dirty() {
             this.changeRevision += 1;
-            $("#statusText").textContent = "未保存";
+            this.setSaveStatus("未保存");
             clearTimeout(this.autosave);
             this.autosave = setTimeout(() => this.save(true), 700);
             this.commands();
@@ -1757,8 +1895,7 @@ data that users add or create with it are not covered by this license.
               this.saveQueue = write.catch(() => undefined);
               await write;
               if (revision === this.changeRevision) {
-                $("#statusText").textContent =
-                  `保存済み ${new Date().toLocaleTimeString()}`;
+                this.setSaveStatus(`保存済み ${new Date().toLocaleTimeString()}`);
                 if (!auto) toast("保存しました");
               } else if (!auto) {
                 toast("保存中に変更がありました。自動保存を続けます");
@@ -1822,16 +1959,67 @@ data that users add or create with it are not covered by this license.
               this.dirty();
             }
           }
+          // シーン ID の末尾から作る短い識別子。名称が同じシーンも区別できるよう、
+          // 全シーンで重複しない最短の桁数（4 桁以上）にそろえる。
+          sceneTags() {
+            const ids = this.state.scenes.map((scene) =>
+              String(scene.id).replace(/^id_/, "").toUpperCase(),
+            );
+            let length = 4;
+            while (
+              length < 32 &&
+              new Set(ids.map((id) => id.slice(-length))).size < ids.length
+            )
+              length += 1;
+            return ids.map((id) => id.slice(-length));
+          }
           renderScenes() {
             const list = $("#sceneList");
+            // 一覧を作り直しても、キーボード操作中のフォーカスを失わない。
+            const keepFocus = list.contains(document.activeElement);
             list.textContent = "";
+            const tags = this.sceneTags();
+            const part = (className, text) => {
+              const node = document.createElement("span");
+              node.className = className;
+              node.textContent = text;
+              return node;
+            };
             this.state.scenes.forEach((scene, index) => {
-              const card = document.createElement("div");
-              card.className = `scene-card ${index === this.state.lastScene ? "active" : ""}`;
-              card.textContent = `${index + 1}. ${scene.name}`;
+              const active = index === this.state.lastScene;
+              const card = document.createElement("button");
+              card.type = "button";
+              card.className = `scene-card${active ? " active" : ""}`;
+              if (active) card.setAttribute("aria-current", "true");
+              const title = part("scene-card-title", "");
+              title.append(part("scene-card-no", `${index + 1}.`));
+              title.append(part("scene-card-name", scene.name));
+              if (active) title.append(part("scene-flag", "編集中"));
+              card.append(
+                title,
+                part(
+                  "scene-card-meta",
+                  `ID ${tags[index]} ・ ${scene.duration}秒 ・ ${scene.objects.length}件`,
+                ),
+              );
               card.onclick = () => this.switchScene(index);
               list.append(card);
             });
+            if (keepFocus) list.children[this.state.lastScene]?.focus();
+            this.renderSceneIdentity(tags);
+          }
+          // 編集中のシーンを、見出しと下部ステータスの両方に残す。
+          renderSceneIdentity(tags = this.sceneTags()) {
+            const index = this.state.scenes.indexOf(this.current);
+            const total = this.state.scenes.length;
+            const label = `${index + 1}/${total} ${this.current.name}`;
+            const id = `ID ${tags[index]}`;
+            $("#sceneCurrentTitle").textContent = label;
+            $("#sceneCurrentId").textContent = id;
+            $("#sceneCurrentSave").textContent = $("#statusText").textContent;
+            const status = $("#statusScene");
+            status.textContent = `編集中：${label}（${id}）`;
+            status.title = status.textContent;
           }
           renderSceneSettings() {
             const box = $("#sceneSettings");
@@ -1875,6 +2063,7 @@ data that users add or create with it are not covered by this license.
                   if (scene.duration === safe) return;
                   this.push();
                   scene.duration = safe;
+                  this.renderScenes();
                   this.dirty();
                 },
               ),
