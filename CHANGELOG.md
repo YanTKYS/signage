@@ -11,6 +11,10 @@ iSignage の主要な変更を記録します。現在の使い方・仕様は [
 
 > 補足: 保存データには別系統の番号があります（IndexedDB のスキーマ `2`、JSON バックアップの `version: 2`）。これらはデータ形式の番号で、アプリのバージョンではありません。
 
+## 2026-12-27
+
+- ブラウザのタブやブックマークで識別できるよう、`isignage.html` に favicon（ディスプレイをモチーフにした SVG）を data URI で埋め込みました。単一 HTML のまま外部ファイル・外部通信は追加しておらず、UI・機能・保存データへの変更はありません。（[#50](https://github.com/YanTKYS/signage/issues/50)）
+
 ## 2026-12-19
 
 - GitHub Pages 公開用 Workflow（`.github/workflows/pages.yml`）の依存 Action を更新しました（`actions/checkout` v6 → v7、`actions/upload-pages-artifact` v4 → v5）。公開される内容・実行条件・権限は変更していません。（[#48](https://github.com/YanTKYS/signage/issues/48)）
