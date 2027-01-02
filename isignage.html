@@ -806,6 +806,7 @@ data that users add or create with it are not covered by this license.
           <h3>6. 保存とバックアップ</h3>
           <ul>
             <li>編集内容は自動保存され、「保存」で手動保存できます。画面下部に「保存済み」と出るまで、ページを閉じないでください。</li>
+            <li>画像・動画を単体で配置した場合は、保存が終わる前や保存に失敗したままページを離れようとすると、ブラウザの確認が出ます。離れずに「保存済み」を待ってください。確認を無視して離れた場合や強制終了では、変更が失われることがあります。</li>
             <li>「保存できていません」と出たら、続けて表示される対処を行ってください。前回保存した内容は残っています。</li>
             <li>画像・動画を単体で追加したときは、「保存済み」と出るまで元のファイルを移動・削除・更新しないでください。同じ画面で編集を続ける間も、元の場所に残してください。</li>
             <li>編集は1つのタブだけで行ってください。複数のタブで編集すると、後から保存した内容で置き換わります。</li>
@@ -1568,7 +1569,12 @@ data that users add or create with it are not covered by this license.
               // 入力途中の欄は確定（change）前なので、先に確定させる。
               document.activeElement?.blur?.();
               this.saveBeforeLeaving();
-              if (this.saveFailed && this.unsaved) {
+              // 単一画像・動画は保存のたびに複製され、離れるまでに終わらない
+              // ことが多い。文字だけの文書と違い、保存の確定前は確認を出す。
+              if (
+                this.unsaved &&
+                (this.saveFailed || this.mediaFiles().length > 0)
+              ) {
                 event.preventDefault();
                 event.returnValue = true;
               }
