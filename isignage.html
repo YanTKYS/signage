@@ -480,7 +480,21 @@ data that users add or create with it are not covered by this license.
         white-space: nowrap;
       }
       #statusText {
+        min-width: 0;
         font-variant-numeric: tabular-nums;
+      }
+      .save-error {
+        color: var(--danger);
+        font-weight: 700;
+      }
+      /* 濃い背景の上では赤が沈むため、淡い赤にする。 */
+      #sceneCurrentSave.save-error {
+        color: #fecaca;
+      }
+      .field-note {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 12px;
       }
       @media (max-width: 720px) {
         .status {
@@ -791,7 +805,11 @@ data that users add or create with it are not covered by this license.
         <section>
           <h3>6. 保存とバックアップ</h3>
           <ul>
-            <li>編集内容は自動保存され、「保存」で手動保存できます。</li>
+            <li>編集内容は自動保存され、「保存」で手動保存できます。画面下部に「保存済み」と出るまで、ページを閉じないでください。</li>
+            <li>画像・動画を単体で配置した場合は、保存が終わる前や保存に失敗したままページを離れようとすると、ブラウザの確認が出ます。離れずに「保存済み」を待ってください。確認を無視して離れた場合や強制終了では、変更が失われることがあります。</li>
+            <li>「保存できていません」と出たら、続けて表示される対処を行ってください。前回保存した内容は残っています。</li>
+            <li>画像・動画を単体で追加したときは、「保存済み」と出るまで元のファイルを移動・削除・更新しないでください。同じ画面で編集を続ける間も、元の場所に残してください。</li>
+            <li>編集は1つのタブだけで行ってください。複数のタブで編集すると、後から保存した内容で置き換わります。</li>
             <li>JSON出力は設定のバックアップです。画像・動画本体やフォルダのアクセス権限は含まれません。</li>
             <li>別端末ではメディアを再指定してください。新規作成・初期化は現在内容を破棄します。</li>
           </ul>
@@ -988,29 +1006,37 @@ data that users add or create with it are not covered by this license.
             return this.db.transaction(name, mode).objectStore(name);
           }
           get(name, key) {
-            return new Promise((resolve) => {
+            return new Promise((resolve, reject) => {
               const req = this.store(name).get(key);
               req.onsuccess = () => resolve(req.result);
-              req.onerror = () => resolve(null);
+              req.onerror = () => reject(req.error);
+            });
+          }
+          // 要求の成功後でも、ファイルの複製や容量不足で確定に失敗することが
+          // ある。成否は要求ではなくトランザクションの完了で判定する。
+          write(names, action) {
+            return new Promise((resolve, reject) => {
+              const tx = this.db.transaction(names, "readwrite");
+              tx.oncomplete = () => resolve();
+              tx.onabort = () =>
+                reject(tx.error || new Error("IndexedDB transaction aborted"));
+              try {
+                action(tx);
+              } catch (error) {
+                // 同期例外では自動的に中断されない。途中までの変更を残さない。
+                reject(error);
+                tx.abort();
+              }
             });
           }
           put(name, key, value) {
-            return new Promise((resolve, reject) => {
-              const req = this.store(name, "readwrite").put(value, key);
-              req.onsuccess = () => resolve();
-              req.onerror = () => reject(req.error);
-            });
+            return this.write(name, (tx) =>
+              tx.objectStore(name).put(value, key),
+            );
           }
           delete(name, key) {
             return new Promise((resolve) => {
               const req = this.store(name, "readwrite").delete(key);
-              req.onsuccess = () => resolve();
-              req.onerror = () => resolve();
-            });
-          }
-          clear(name) {
-            return new Promise((resolve) => {
-              const req = this.store(name, "readwrite").clear();
               req.onsuccess = () => resolve();
               req.onerror = () => resolve();
             });
@@ -1453,10 +1479,17 @@ data that users add or create with it are not covered by this license.
             this.viewing = false;
             this.startingView = false;
             this.stopping = false;
-            // IndexedDB writes are queued so an earlier, slower autosave can
-            // never finish after a newer save and restore stale document data.
-            this.saveQueue = Promise.resolve();
+            // 変更のたびに changeRevision を進め、保存が確定した時点の値を
+            // savedRevision に残す。両者が違う間は未保存の変更がある。
             this.changeRevision = 0;
+            this.savedRevision = 0;
+            // 保存要求の通し番号。遅れて届いた古い結果で表示を変えないために使う。
+            this.saveSeq = 0;
+            this.failedSeq = 0;
+            // 書き込みを発行済みの changeRevision（失敗したら -1 に戻す）。
+            this.writtenRevision = -1;
+            this.saveFailed = false;
+            this.loadFailed = false;
             this.init();
           }
           fresh() {
@@ -1489,15 +1522,27 @@ data that users add or create with it are not covered by this license.
             );
           }
           async init() {
+            this.setSaveStatus("変更なし");
             try {
               await this.db.open();
-              const saved = await this.db.get(STORE, "doc");
-              this.hasSavedDoc = Boolean(saved);
-              if (saved) this.state = this.normalizeState(saved, true);
+              try {
+                const saved = await this.db.get(STORE, "doc");
+                this.hasSavedDoc = Boolean(saved);
+                if (saved) {
+                  this.state = this.normalizeState(saved, true);
+                  this.setSaveStatus("保存済み（前回の内容）");
+                }
+              } catch (error) {
+                // 「保存なし」と取り違えると、次の自動保存で前回の内容を失う。
+                this.loadFailed = true;
+                this.hasSavedDoc = true;
+                this.showSaveError(this.saveErrorHint());
+              }
             } catch (error) {
               toast(
                 "保存領域を利用できません。JSONバックアップを使ってください。",
               );
+              this.showSaveError(this.saveErrorHint());
             }
             this.bind();
             this.renderAll();
@@ -1518,6 +1563,27 @@ data that users add or create with it are not covered by this license.
             document.addEventListener("fullscreenchange", () =>
               this.fullscreenChanged(),
             );
+            // 自動保存の待ち時間中に閉じても編集を失いにくいよう、離れる前に
+            // 保存を始める。完了まで待つ手段はないため、保存は保証されない。
+            window.addEventListener("beforeunload", (event) => {
+              // 入力途中の欄は確定（change）前なので、先に確定させる。
+              document.activeElement?.blur?.();
+              this.saveBeforeLeaving();
+              // 単一画像・動画は保存のたびに複製され、離れるまでに終わらない
+              // ことが多い。文字だけの文書と違い、保存の確定前は確認を出す。
+              if (
+                this.unsaved &&
+                (this.saveFailed || this.mediaFiles().length > 0)
+              ) {
+                event.preventDefault();
+                event.returnValue = true;
+              }
+            });
+            window.addEventListener("pagehide", () => this.saveBeforeLeaving());
+            document.addEventListener("visibilitychange", () => {
+              if (document.visibilityState === "hidden")
+                this.saveBeforeLeaving();
+            });
           }
           bind() {
             $("#saveBtn").onclick = () => this.save();
@@ -1567,6 +1633,7 @@ data that users add or create with it are not covered by this license.
               this.dirty();
             };
             $("#sceneMode").onchange = (e) => {
+              this.push();
               this.state.ui.sceneMode = e.target.value;
               this.dirty();
             };
@@ -1857,8 +1924,9 @@ data that users add or create with it are not covered by this license.
               lineWidth: clamp(style.lineWidth, 1, 100, 8),
             };
           }
-          push() {
-            this.undoStack.push(copy(this.state));
+          // wholeUi は JSON 読込のように編集画面の設定まで置き換える操作で使う。
+          push(wholeUi = false) {
+            this.undoStack.push({ state: copy(this.state), wholeUi });
             if (this.undoStack.length > 80) this.undoStack.shift();
             this.redoStack = [];
             this.commands();
@@ -1870,40 +1938,124 @@ data that users add or create with it are not covered by this license.
           }
           // 保存状態は文書全体で一つ。シーンごとの保存状態は持たないため、
           // 編集中の見出しにも「全シーン共通」として同じ値を表示する。
-          setSaveStatus(text) {
-            $("#statusText").textContent = text;
+          setSaveStatus(text, detail = "") {
+            this.saveStatus = text;
+            $("#statusText").textContent = detail ? `${text}：${detail}` : text;
             $("#sceneCurrentSave").textContent = text;
+            for (const el of [$("#statusText"), $("#sceneCurrentSave")])
+              el.classList.toggle("save-error", this.saveFailed);
+          }
+          showSaveError(hint) {
+            this.saveFailed = true;
+            this.setSaveStatus("保存できていません", hint);
+          }
+          get unsaved() {
+            return this.changeRevision !== this.savedRevision;
           }
           dirty() {
             this.changeRevision += 1;
-            this.setSaveStatus("未保存");
+            // 保存に失敗している間は、対処の案内を次に成功するまで残す。
+            if (!this.saveFailed) this.setSaveStatus("未保存");
             clearTimeout(this.autosave);
             this.autosave = setTimeout(() => this.save(true), 700);
             this.commands();
           }
-          async save(auto = false) {
+          mediaFiles() {
+            return this.state.scenes.flatMap((scene) =>
+              scene.objects
+                .filter((object) => object.file)
+                .map((object) => ({
+                  file: object.file,
+                  label: `シーン「${scene.name}」の「${object.fileName}」`,
+                })),
+            );
+          }
+          // 元ファイルが移動・削除・更新されていると、先頭の1バイトも読めない。
+          // 全体は読み込まないので、大きな動画でも負担にならない。
+          async unreadableMedia(media) {
+            const results = await Promise.all(
+              media.map(({ file }) =>
+                file.size
+                  ? file.slice(0, 1).arrayBuffer().then(
+                      () => true,
+                      () => false,
+                    )
+                  : true,
+              ),
+            );
+            return media.filter((_, index) => !results[index]);
+          }
+          saveErrorHint(broken = []) {
+            if (this.loadFailed)
+              return "前回の保存内容を読み込めませんでした。上書きを防ぐため保存を止めています。ページを再読み込みしてください。";
+            if (broken.length)
+              return `${broken[0].label}${broken.length > 1 ? `ほか${broken.length - 1}件` : ""}の元ファイルを読み取れません。「ファイルを選択」で選び直すか、不要なら削除してください。`;
+            if (!this.db.db)
+              return "保存領域を利用できません。「JSON出力」で退避し、ページを再読み込みしてください。";
+            // ディスク不足は QuotaExceededError ではなく DataError で届くことが
+            // あり、エラー名では原因を見分けられない。
+            return "ディスクの空き容量を確認し、「保存」をもう一度押してください。続く場合は「JSON出力」で退避してください。";
+          }
+          async save(auto = false, clearHandles = false) {
+            clearTimeout(this.autosave);
             const revision = this.changeRevision;
-            // Capture the state when Save was requested. Passing the live
-            // object through a queue would otherwise save later edits under an
-            // earlier request and make the status indicator unreliable.
-            const snapshot = copy(this.state);
+            const seq = ++this.saveSeq;
+            let media = [];
             try {
-              const write = this.saveQueue.then(() =>
-                this.db.put(STORE, "doc", snapshot),
+              if (this.loadFailed) throw new Error("saved document is unreadable");
+              media = this.mediaFiles();
+              // Capture the state when Save was requested, so that edits made
+              // while it is pending are never stored or reported under it.
+              const snapshot = copy(this.state);
+              // 表示モード中はシーンが進むため、編集中のシーンを保存する。
+              if (this.viewing && Number.isInteger(this.editScene))
+                snapshot.lastScene = this.editScene;
+              this.writtenRevision = revision;
+              if (!this.saveFailed) this.setSaveStatus("保存中…");
+              // 同じストアへの書き込みは、発行した順に IndexedDB が処理する。
+              await this.db.write(
+                clearHandles ? [STORE, HANDLES] : STORE,
+                (tx) => {
+                  tx.objectStore(STORE).put(snapshot, "doc");
+                  if (clearHandles) tx.objectStore(HANDLES).clear();
+                },
               );
-              // Keep the queue usable after a rejected write. The caller still
-              // observes the original rejection through `write` below.
-              this.saveQueue = write.catch(() => undefined);
-              await write;
-              if (revision === this.changeRevision) {
-                this.setSaveStatus(`保存済み ${new Date().toLocaleTimeString()}`);
-                if (!auto) toast("保存しました");
-              } else if (!auto) {
-                toast("保存中に変更がありました。自動保存を続けます");
-              }
             } catch (error) {
-              toast("保存できませんでした");
+              // 後から要求した保存があれば、表示はその結果に任せる。
+              if (seq !== this.saveSeq) return;
+              this.writtenRevision = -1;
+              this.failedSeq = seq;
+              const first = !this.saveFailed;
+              this.showSaveError(this.saveErrorHint());
+              if (first || !auto)
+                toast("保存できませんでした。画面下部の案内を確認してください");
+              const broken = await this.unreadableMedia(media);
+              if (broken.length && this.saveFailed && this.failedSeq === seq)
+                this.showSaveError(this.saveErrorHint(broken));
+              return;
             }
+            this.savedRevision = Math.max(this.savedRevision, revision);
+            if (!this.unsaved) {
+              this.saveFailed = false;
+              this.setSaveStatus(`保存済み ${new Date().toLocaleTimeString()}`);
+              if (!auto) toast("保存しました");
+              return;
+            }
+            // この保存の後に変更がある。保存済みとは表示しない。
+            if (seq > this.failedSeq) {
+              this.saveFailed = false;
+              this.setSaveStatus(
+                this.writtenRevision === this.changeRevision
+                  ? "保存中…"
+                  : "未保存",
+              );
+            }
+            if (!auto) toast("保存中に変更がありました。自動保存を続けます");
+          }
+          saveBeforeLeaving() {
+            // 同じ内容の書き込みを発行済みなら、重ねて保存しない。
+            if (this.unsaved && this.writtenRevision !== this.changeRevision)
+              this.save(true);
           }
           add(type) {
             const object = this.make(type);
@@ -2017,7 +2169,7 @@ data that users add or create with it are not covered by this license.
             const id = `ID ${tags[index]}`;
             $("#sceneCurrentTitle").textContent = label;
             $("#sceneCurrentId").textContent = id;
-            $("#sceneCurrentSave").textContent = $("#statusText").textContent;
+            $("#sceneCurrentSave").textContent = this.saveStatus;
             const status = $("#statusScene");
             status.textContent = `編集中：${label}（${id}）`;
             status.title = status.textContent;
@@ -2612,6 +2764,11 @@ data that users add or create with it are not covered by this license.
             const object = objects[0];
             if (object.type === "image" || object.type === "video") {
               this.button(panel, "ファイルを選択", () => this.pickFile(object));
+              const note = document.createElement("p");
+              note.className = "field-note";
+              note.textContent =
+                "「保存済み」と出るまで、また編集を続ける間は、元のファイルを移動・削除・更新しないでください。";
+              panel.append(note);
             }
             if (object.type === "player") {
               this.button(panel, "フォルダを選択", () =>
@@ -2772,6 +2929,10 @@ data that users add or create with it are not covered by this license.
               this.urls.revoke(`view:${object.id}:single`);
               object.file = input.files[0];
               object.fileName = object.file.name;
+              // size を読むと、ブラウザがこの時点のサイズと更新日時を覚え、以後の
+              // 移動・削除・更新を読み取りエラーにする。読まないまま元ファイルが
+              // なくなると、0バイトのファイルとして保存が成功してしまう。
+              void object.file.size;
               this.renderAll();
               this.dirty();
             };
@@ -2791,7 +2952,11 @@ data that users add or create with it are not covered by this license.
               object.folderName = handle.name;
               await this.refreshFolder(object);
             } catch (error) {
-              toast("フォルダ選択を中止しました");
+              toast(
+                error?.name === "AbortError"
+                  ? "フォルダ選択を中止しました"
+                  : "フォルダを保存できませんでした。もう一度選択してください",
+              );
             }
           }
           async refreshFolder(object) {
@@ -2809,7 +2974,9 @@ data that users add or create with it are not covered by this license.
                 }
                 return null;
               }
-              const handle = await this.db.get(HANDLES, object.folderId);
+              const handle = await this.db
+                .get(HANDLES, object.folderId)
+                .catch(() => null);
               if (!handle) {
                 if (update)
                   object.lastRefreshStatus = "フォルダを再選択してください";
@@ -3003,21 +3170,22 @@ data that users add or create with it are not covered by this license.
             this.dirty();
           }
           undo() {
-            const prev = this.undoStack.pop();
-            if (!prev) return;
-            this.urls.revokeAll();
-            this.redoStack.push(copy(this.state));
-            this.state = this.normalizeState(prev);
-            this.sel = [];
-            this.renderAll();
-            this.dirty();
+            this.travel(this.undoStack, this.redoStack);
           }
           redo() {
-            const next = this.redoStack.pop();
-            if (!next) return;
+            this.travel(this.redoStack, this.undoStack);
+          }
+          travel(from, to) {
+            const entry = from.pop();
+            if (!entry) return;
             this.urls.revokeAll();
-            this.undoStack.push(copy(this.state));
-            this.state = this.normalizeState(next);
+            to.push({ state: copy(this.state), wholeUi: entry.wholeUi });
+            const ui = this.state.ui;
+            this.state = this.normalizeState(entry.state);
+            // グリッドや吸着などは編集画面の設定なので、現在の値を保つ。
+            // シーン切替の方法は文書の内容なので、履歴の値へ戻す。
+            if (!entry.wholeUi)
+              this.state.ui = { ...ui, sceneMode: this.state.ui.sceneMode };
             this.sel = [];
             this.renderAll();
             this.dirty();
@@ -3278,7 +3446,8 @@ data that users add or create with it are not covered by this license.
             try {
               // 全画面要求に必要なユーザー操作の有効期間を、IndexedDB の
               // 保存完了待ちで失わない。保存自体は要求と並行して継続する。
-              this.save(true);
+              // 変更がなければ保存しない（他のタブの保存を巻き戻さない）。
+              if (this.unsaved) this.save(true);
               this.viewing = true;
               this.autoplayMutedNoticeShown = false;
               // シーン自動切替で進んだ位置を編集側へ持ち込まない。
@@ -3448,12 +3617,11 @@ data that users add or create with it are not covered by this license.
             this.sel = [];
             this.clip = [];
             this.clearHistory();
-            try {
-              await this.db.clear(HANDLES);
-            } catch (error) {
-              // 初期化自体は継続する。
-            }
-            await this.save(true);
+            this.loadFailed = false;
+            this.changeRevision += 1;
+            // フォルダ参照の破棄は文書の保存と同時に確定させる。失敗したときに
+            // 前回の文書だけが残り、フォルダを開けなくなることを防ぐ。
+            await this.save(true, true);
             this.renderAll();
           }
           exportJson() {
@@ -3491,7 +3659,7 @@ data that users add or create with it are not covered by this license.
                 throw new Error("invalid scenes");
               }
               this.urls.revokeAll();
-              this.push();
+              this.push(true);
               this.state = normalized;
               this.sel = [];
               this.renderAll();
